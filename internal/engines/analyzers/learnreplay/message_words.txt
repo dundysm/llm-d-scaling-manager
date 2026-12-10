@@ -6,6 +6,7 @@
 --force
 --from
 --gpus-per-replica
+--init-file
 --kube-state-metrics
 --max-num-seqs
 --max-running-requests
@@ -14,6 +15,7 @@
 --model-path
 --optimization-level
 --pipeline-parallel-size
+--rcfile
 --role-of
 --speculative-config
 --step
@@ -25,7 +27,6 @@
 -Inf
 -O
 -byte
--c
 -dp
 -epp
 -f
@@ -49,8 +50,6 @@
 .quotas
 .threshold
 /
-/bin/bash
-/bin/sh
 /bridge
 /dev/shm
 /etc/scaling-manager-prometheus-ca/ca.crt
@@ -821,6 +820,7 @@ arrivingPromptTokens
 arrivingRead
 as
 ascend_fuseep
+ash
 asked
 asks
 assumed
@@ -1199,6 +1199,7 @@ cycle
 cycles
 cyclesSinceAnalyzed
 d
+dash
 data
 data-parallel
 data_parallel_size
@@ -2066,6 +2067,7 @@ know
 known
 known-failures
 known-truth
+ksh
 kube-state-metrics
 kube_deployment_annotations
 kube_deployment_spec_replicas
@@ -4401,6 +4403,7 @@ zamba2
 zero
 zero-replica-capacity-estimate
 zero-replica-data-parallel
+zsh
 |
 |i
 |open

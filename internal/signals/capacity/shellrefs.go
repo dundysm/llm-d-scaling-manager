@@ -1,6 +1,7 @@
 package capacity
 
 import (
+	"path"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -279,15 +280,70 @@ func collectArgs(command, args []string) []string {
 
 	// Detect shell invocation: ["/bin/sh", "-c", "cmd ..."] or similar
 	for i := 0; i < len(all)-1; i++ {
-		base := all[i]
-		if (base == "/bin/sh" || base == "/bin/bash" || base == "sh" || base == "bash") && i+1 < len(all) && all[i+1] == "-c" && i+2 < len(all) {
+		if script, ok := shellScriptAt(all, i); ok {
 			// Split the shell command string
-			shellTokens := splitShellString(all[i+2])
-			return shellTokens
+			return splitShellString(script)
 		}
 	}
 
 	return all
+}
+
+// posixShells are the base names of the shells whose `-c` takes the script as
+// its first operand. Matched by base name, so `/usr/bin/bash` and `/bin/dash`
+// are shells too, and `env bash -c` is found when the scan reaches `bash`.
+var posixShells = map[string]bool{
+	"sh": true, "bash": true, "dash": true, "ash": true, "zsh": true, "ksh": true,
+}
+
+// shellScriptAt reports the script of a shell invocation that starts at
+// all[i], and whether there is one.
+//
+// The shell is recognised by its shape, not by one exact spelling. A pod
+// template writes the same invocation many ways: `bash -c`, `bash -ec`,
+// `bash -x -c`, `sh -lc`, `bash -euo pipefail -c`. Matching only `-c` right
+// after one of four paths read every other spelling as one opaque token, so
+// no flag was parsed and the engine's defaults were published as its
+// configuration, with nothing marked unresolved.
+//
+// The rule is the shell's: options come first, `-c` may be its own word or a
+// letter in a group of short options, `-o` and `-O` (and bash's `--rcfile` and
+// `--init-file`) take the next word as their value, `--` ends the options, and
+// the first operand after them is the script. Without `-c` the first operand
+// is a script FILE, which holds no flags to read.
+func shellScriptAt(all []string, i int) (string, bool) {
+	if !posixShells[path.Base(all[i])] {
+		return "", false
+	}
+	sawC := false
+	for j := i + 1; j < len(all); j++ {
+		word := all[j]
+		switch {
+		case word == "--":
+			if sawC && j+1 < len(all) {
+				return all[j+1], true
+			}
+			return "", false
+		case word == "--rcfile" || word == "--init-file":
+			j++ // the option's value
+		case strings.HasPrefix(word, "--"):
+			// another long option (--login, --norc, ...): no value
+		case len(word) > 1 && (word[0] == '-' || word[0] == '+'):
+			letters := word[1:]
+			if word[0] == '-' && strings.ContainsRune(letters, 'c') {
+				sawC = true
+			}
+			if strings.ContainsRune(letters, 'o') || strings.ContainsRune(letters, 'O') {
+				j++ // -o pipefail, -O extglob: the option's value
+			}
+		default:
+			if sawC {
+				return word, true
+			}
+			return "", false
+		}
+	}
+	return "", false
 }
 
 // splitShellString performs basic shell-like splitting on a command string.
